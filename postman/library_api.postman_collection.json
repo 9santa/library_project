@@ -927,6 +927,162 @@
           }
         }
       ]
+    },
+    {
+      "name": "Stats",
+      "item": [
+        {
+          "name": "Общая статистика",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Есть общее количество записей\", () => {",
+                  "    [\"books\", \"authors\", \"reviews\", \"users\", \"favorites\"].forEach(key => {",
+                  "        pm.expect(data.totals[key]).to.be.a(\"number\");",
+                  "    });",
+                  "});",
+                  "pm.test(\"Средний рейтинг от 1 до 5 или null\", () => {",
+                  "    if (data.avg_rating !== null) pm.expect(data.avg_rating).to.be.within(1, 5);",
+                  "});",
+                  "pm.test(\"Книги сгруппированы по жанрам по убыванию\", () => {",
+                  "    const counts = data.books_by_genre.map(g => g.books_count);",
+                  "    pm.expect(counts).to.eql([...counts].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stats/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stats"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Топ-5 книг по популярности",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Не больше 5 книг\", () => pm.expect(data.length).to.be.at.most(5));",
+                  "pm.test(\"Отсортировано по популярности\", () => {",
+                  "    const counts = data.map(b => b.favorites_count);",
+                  "    pm.expect(counts).to.eql([...counts].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stats/top-books",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stats",
+                "top-books"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Топ с limit=3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Не больше 3 книг\", () => pm.expect(pm.response.json().length).to.be.at.most(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stats/top-books?limit=3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stats",
+                "top-books"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Топ с неверным limit (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stats/top-books?limit=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stats",
+                "top-books"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
