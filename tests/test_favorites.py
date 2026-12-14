@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.favorites import router as favorites_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.models.favorite import Favorite
 
 
@@ -65,6 +66,7 @@ def fake_session() -> FakeFavoriteSession:
 @pytest.fixture
 def client(fake_session: FakeFavoriteSession) -> TestClient:
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(favorites_router, prefix='/api/v1/favorites')
 
     async def override_get_async_session():
@@ -118,6 +120,21 @@ def test_create_favorite_with_is_read(client: TestClient, fake_session: FakeFavo
 
     assert response.status_code == 201
     assert response.json()['is_read'] is True
+
+
+def test_mark_favorite_as_read(client: TestClient, fake_session: FakeFavoriteSession) -> None:
+    response = client.patch('/api/v1/favorites/1', json={'is_read': True})
+
+    assert response.status_code == 200
+    assert response.json()['is_read'] is True
+    assert fake_session.favorites[0].is_read is True
+
+
+def test_mark_favorite_returns_404_for_missing_favorite(client: TestClient) -> None:
+    response = client.patch('/api/v1/favorites/999', json={'is_read': True})
+
+    assert response.status_code == 404
+    assert response.json() == {'detail': 'Favorite not found'}
 
 
 def test_delete_favorite(client: TestClient, fake_session: FakeFavoriteSession) -> None:

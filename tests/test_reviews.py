@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.reviews import router as reviews_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.models.review import Review
 
 
@@ -65,6 +66,7 @@ def fake_session() -> FakeReviewSession:
 @pytest.fixture
 def client(fake_session: FakeReviewSession) -> TestClient:
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(reviews_router, prefix='/api/v1/reviews')
 
     async def override_get_async_session():
@@ -131,3 +133,15 @@ def test_delete_review_returns_404_for_missing_review(client: TestClient) -> Non
 
     assert response.status_code == 404
     assert response.json() == {'detail': 'Review not found'}
+
+
+@pytest.mark.parametrize('rating', [0, 6, -1])
+def test_create_review_rejects_rating_out_of_range(
+    client: TestClient, rating: int
+) -> None:
+    response = client.post(
+        '/api/v1/reviews/',
+        json={'rating': rating, 'book_id': 1, 'user_id': 1},
+    )
+
+    assert response.status_code == 422

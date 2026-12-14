@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
+from backend.core.exceptions import NotFoundError
 from backend.models.favorite import Favorite
-from backend.schemas.favorite import FavoriteCreate, FavoriteRead
+from backend.schemas.favorite import FavoriteCreate, FavoriteRead, FavoriteUpdate
 
 router = APIRouter()
 
@@ -12,10 +13,7 @@ router = APIRouter()
 async def get_favorite_or_404(favorite_id: int, session: AsyncSession) -> Favorite:
     favorite = await session.get(Favorite, favorite_id)
     if favorite is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Favorite not found',
-        )
+        raise NotFoundError('Favorite not found')
     return favorite
 
 
@@ -34,6 +32,15 @@ async def get_favorite(favorite_id: int, session: AsyncSession = Depends(get_asy
 async def create_favorite(data: FavoriteCreate, session: AsyncSession = Depends(get_async_session)) -> FavoriteRead:
     favorite = Favorite(**data.model_dump())
     session.add(favorite)
+    await session.commit()
+    await session.refresh(favorite)
+    return favorite
+
+
+@router.patch('/{favorite_id}', response_model=FavoriteRead, summary='Отметить прочитанное')
+async def update_favorite(favorite_id: int, data: FavoriteUpdate, session: AsyncSession = Depends(get_async_session)) -> FavoriteRead:
+    favorite = await get_favorite_or_404(favorite_id, session)
+    favorite.is_read = data.is_read
     await session.commit()
     await session.refresh(favorite)
     return favorite

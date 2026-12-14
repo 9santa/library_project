@@ -61,3 +61,11 @@ async def create_initial_users() -> None:
         password='user_password',
         role=UserRole.READER,
     )
+    print('Creating initial readers...')
+    for number in range(1, 7):
+        await create_user(
+            username=f'reader{number}',
+            email=f'reader{number}@example.com',
+            password='reader_password',
+            role=UserRole.READER,
+        )

@@ -5,6 +5,9 @@ from backend.models.author import Author
 from backend.models.category import Category
 from backend.models.genre import Genre
 from backend.models.book import Book
+from backend.models.favorite import Favorite
+from backend.models.review import Review
+from backend.models.user import User
 
 
 async def create_initial_authors() -> None:
@@ -257,8 +260,241 @@ async def create_initial_books() -> None:
         await session.commit()
 
 
+async def create_initial_favorites() -> None:
+    favorites_data = [
+        {
+            'title': '1984',
+            'username': 'user',
+            'is_read': True,
+        },
+        {
+            'title': '1984',
+            'username': 'reader1',
+            'is_read': True,
+        },
+        {
+            'title': '1984',
+            'username': 'reader2',
+            'is_read': True,
+        },
+        {
+            'title': '1984',
+            'username': 'reader3',
+            'is_read': False,
+        },
+        {
+            'title': '1984',
+            'username': 'reader4',
+            'is_read': True,
+        },
+        {
+            'title': '1984',
+            'username': 'reader5',
+            'is_read': False,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'user',
+            'is_read': True,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader1',
+            'is_read': False,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader2',
+            'is_read': True,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader3',
+            'is_read': True,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader6',
+            'is_read': False,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader1',
+            'is_read': True,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader3',
+            'is_read': False,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader4',
+            'is_read': False,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader5',
+            'is_read': True,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader2',
+            'is_read': True,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader4',
+            'is_read': True,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader6',
+            'is_read': False,
+        },
+        {
+            'title': 'Преступление и наказание',
+            'username': 'user',
+            'is_read': False,
+        },
+        {
+            'title': 'Преступление и наказание',
+            'username': 'reader5',
+            'is_read': True,
+        },
+        {
+            'title': 'Сто лет одиночества',
+            'username': 'reader6',
+            'is_read': True,
+        },
+    ]
+
+    async with AsyncSessionLocal() as session:
+        users_result = await session.execute(select(User))
+        users = {u.username: u for u in users_result.scalars().all()}
+
+        books_result = await session.execute(select(Book))
+        books = {b.title: b for b in books_result.scalars().all()}
+
+        for favorite_info in favorites_data:
+            book = books.get(favorite_info['title'])
+            user = users.get(favorite_info['username'])
+            if book is None or user is None:
+                continue
+            result = await session.execute(
+                select(Favorite).where(
+                    Favorite.user_id == user.id,
+                    Favorite.book_id == book.id,
+                )
+            )
+            if not result.scalars().first():
+                session.add(
+                    Favorite(
+                        user_id=user.id,
+                        book_id=book.id,
+                        is_read=favorite_info['is_read'],
+                    )
+                )
+        await session.commit()
+
+
+async def create_initial_reviews() -> None:
+    reviews_data = [
+        {
+            'title': '1984',
+            'username': 'user',
+            'rating': 5,
+            'text': 'Пугающе актуально.',
+        },
+        {
+            'title': '1984',
+            'username': 'reader1',
+            'rating': 5,
+            'text': None,
+        },
+        {
+            'title': '1984',
+            'username': 'reader2',
+            'rating': 4,
+            'text': 'Тяжело, но сильно.',
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'user',
+            'rating': 5,
+            'text': 'Любимая книга.',
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader3',
+            'rating': 4,
+            'text': None,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader1',
+            'rating': 4,
+            'text': 'Долго, но того стоит.',
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader5',
+            'rating': 3,
+            'text': None,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader2',
+            'rating': 5,
+            'text': None,
+        },
+        {
+            'title': 'Преступление и наказание',
+            'username': 'reader5',
+            'rating': 4,
+            'text': 'Классика.',
+        },
+        {
+            'title': 'Сто лет одиночества',
+            'username': 'reader6',
+            'rating': 3,
+            'text': 'Запуталась в именах.',
+        },
+    ]
+
+    async with AsyncSessionLocal() as session:
+        users_result = await session.execute(select(User))
+        users = {u.username: u for u in users_result.scalars().all()}
+
+        books_result = await session.execute(select(Book))
+        books = {b.title: b for b in books_result.scalars().all()}
+
+        for review_info in reviews_data:
+            book = books.get(review_info['title'])
+            user = users.get(review_info['username'])
+            if book is None or user is None:
+                continue
+            result = await session.execute(
+                select(Review).where(
+                    Review.user_id == user.id, Review.book_id == book.id
+                )
+            )
+            if not result.scalars().first():
+                session.add(
+                    Review(
+                        rating=review_info['rating'],
+                        text=review_info['text'],
+                        book_id=book.id,
+                        user_id=user.id,
+                    )
+                )
+        await session.commit()
+
+
 async def create_initial_data() -> None:
     await create_initial_authors()
     await create_initial_categories()
     await create_initial_genres()
     await create_initial_books()
+    await create_initial_favorites()
+    await create_initial_reviews()
