@@ -2,13 +2,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.pagination import paginate
 from backend.core.db import get_async_session
+from backend.core.exceptions import ConflictError, NotFoundError
 from backend.models.author import Author
 from backend.models.book import Book
 from backend.schemas.author import AuthorCreate, AuthorRead, AuthorUpdate
+from backend.schemas.pagination import Page
 
 router = APIRouter()
 
@@ -18,10 +23,7 @@ def author_or_404(author: Author | None) -> Author:
     Helper: Возвращает автора или ошибку 404.
     """
     if author is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Автор не найден',
-        )
+        raise NotFoundError('Автор не найден')
 
     return author
 
@@ -51,7 +53,7 @@ async def create_author(
 # Получить авторов
 @router.get(
     '',
-    response_model=list[AuthorRead],
+    response_model=Page[AuthorRead] | list[AuthorRead],
     summary='Список авторов',
 )
 async def get_authors(
@@ -106,6 +108,16 @@ async def get_authors(
     При равных значениях поля сортировки записи упорядочиваются по возрастанию
     ID. Если на запрошенной странице нет записей, результатом будет пустой
     список.
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int | None = Query(default=None, ge=0),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=10, ge=1, le=100),
+    sort_by: Literal['id', 'full_name', 'birth_year'] = Query(default='full_name'),
+    sort_order: Literal['asc', 'desc'] = Query(default='asc'),
+    session: AsyncSession = Depends(get_async_session),
+) -> dict | list[Author]:
+    """
+    Возвращает список авторов.
     """
     statement = select(Author)
 
@@ -168,6 +180,26 @@ async def get_authors(
     statement = statement.limit(limit).offset(offset)
     result = await session.execute(statement)
     return list(result.scalars().all())
+
+    # Старые запросы фронтенда остаются совместимыми: возвращаем массив.
+    if limit is not None or offset is not None:
+        statement = statement.order_by(Author.full_name, Author.id)
+        result = await session.execute(
+            statement.limit(limit if limit is not None else 20)
+            .offset(offset if offset is not None else 0)
+        )
+        return list(result.scalars().all())
+
+    # Новый формат для практической работы.
+    return await paginate(
+        session,
+        statement,
+        model=Author,
+        page=page,
+        per_page=per_page,
+        sort_column=getattr(Author, sort_by),
+        sort_order=sort_order,
+    )
 
 
 # Получить автора по айди
@@ -260,9 +292,6 @@ async def delete_author(
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail='Нельзя удалить автора: есть связанные данные',
-        )
+        raise ConflictError('Нельзя удалить автора: есть связанные данные')
 
     return None

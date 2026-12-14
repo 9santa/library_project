@@ -2,12 +2,17 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.pagination import paginate
 from backend.core.db import get_async_session
+from backend.core.exceptions import NotFoundError
 from backend.models.author import Author
 from backend.models.book import Book, book_category, book_genre
 from backend.schemas.book import BookCreate, BookRead, BookUpdate
+from backend.schemas.pagination import Page
 
 router = APIRouter()
 
@@ -15,10 +20,7 @@ router = APIRouter()
 def book_or_404(book: Book | None) -> Book:
     """Возвращает книгу или ошибку 404."""
     if book is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Книга не найдена',
-        )
+        raise NotFoundError('Книга не найдена')
     return book
 
 
@@ -26,10 +28,7 @@ async def check_author_exists(author_id: int, session: AsyncSession) -> Author:
     """Проверить, что автор существует, или вернуть 404."""
     author = await session.get(Author, author_id)
     if author is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Автор не найден',
-        )
+        raise NotFoundError('Автор не найден')
     return author
 
 
@@ -55,7 +54,7 @@ async def create_book(
 
 @router.get(
     '',
-    response_model=list[BookRead],
+    response_model=Page[BookRead] | list[BookRead],
     summary='Список книг',
 )
 async def get_books(
