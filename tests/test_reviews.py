@@ -131,3 +131,15 @@ def test_delete_review_returns_404_for_missing_review(client: TestClient) -> Non
 
     assert response.status_code == 404
     assert response.json() == {'detail': 'Review not found'}
+
+
+@pytest.mark.parametrize('rating', [0, 6, -1])
+def test_create_review_rejects_rating_out_of_range(
+    client: TestClient, rating: int
+) -> None:
+    response = client.post(
+        '/api/v1/reviews/',
+        json={'rating': rating, 'book_id': 1, 'user_id': 1},
+    )
+
+    assert response.status_code == 422
